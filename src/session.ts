@@ -1089,6 +1089,8 @@ export class QoderSession {
         allowedTools: [],
         canUseTool: this.canUseTool as CanUseTool,
         settingSources: [],
+        // DSH dispatches the host tool names, not Qoder's lazy MCP meta-tools.
+        settings: { mcp: { lazyLoad: false } },
         includePartialMessages: true,
         // The session's own model, not just the per-request override below.
         //
