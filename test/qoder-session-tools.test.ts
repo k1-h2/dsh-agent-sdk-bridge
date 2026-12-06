@@ -36,6 +36,7 @@ const fake = vi.hoisted(() => {
     /** Resolves once the spawn-time connection and its first list are done. */
     pendingConnect: Promise<void>
     queries: number
+    querySettings: { settings: unknown; settingSources: unknown } | undefined
   } = {
     atSpawn: [],
     capabilities: {},
@@ -48,6 +49,7 @@ const fake = vi.hoisted(() => {
     outbox: [],
     pendingConnect: Promise.resolve(),
     queries: 0,
+    querySettings: undefined,
   }
   return state
 })
@@ -65,6 +67,7 @@ vi.mock('../src/sdk.ts', () => ({
     qodercliAuth: () => ({ type: 'oauth' }),
     query: ({ options }: any) => {
       fake.queries++
+      fake.querySettings = { settings: options.settings, settingSources: options.settingSources }
       const instance = options.mcpServers['dsh-host'].instance
       // Snapshot what the CLI could list, at the moment it starts.
       fake.capabilities = JSON.parse(JSON.stringify(instance.server?._capabilities ?? {}))
@@ -182,6 +185,7 @@ beforeEach(() => {
   fake.deliver = null
   fake.outbox = []
   fake.queries = 0
+  fake.querySettings = undefined
   fake.pendingConnect = Promise.resolve()
 })
 
@@ -191,6 +195,16 @@ afterEach(async () => {
 })
 
 describe('Qoder session tool surface', () => {
+  it.each(['cn', 'global'] as const)('requests direct host tools without loading disk settings (%s)', async brand => {
+    const session = new QoderSession(`q-direct-tools-${brand}`, 'm', { brand })
+    try {
+      await runTurn(session, [RESULT])
+      expect(fake.querySettings).toEqual({ settings: { mcp: { lazyLoad: false } }, settingSources: [] })
+    } finally {
+      session.close()
+    }
+  })
+
   it('declares the tools capability before the CLI spawns, even with no host tools yet', async () => {
     const session = new QoderSession('q-empty', 'm')
     session.setModel('m')
