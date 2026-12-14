@@ -1278,7 +1278,12 @@ export class QoderSession {
     feed: string | readonly ChannelContent[] | null,
     fallback?: string,
   ): AsyncGenerator<StreamChunk> {
-    if (this.queue !== null) throw new LlmError(`qoder session ${this.sessionId} already has a turn in flight`, 'CONFLICT')
+    if (this.queue !== null) {
+      throw LlmError.fromFailure({
+        message: `qoder session ${this.sessionId} already has a turn in flight`,
+        code: 'CONFLICT',
+      })
+    }
     if (this.disposed) throw new LlmError(`qoder session ${this.sessionId} was disposed`, 'TRANSPORT')
     const q = await this.ensureStarted()
     this.queue = new TurnQueue()

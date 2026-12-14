@@ -561,6 +561,19 @@ export declare class QoderSession {
     private readonly registry;
     private queue;
     private model;
+    /**
+     * The model the inner process was started with, or `undefined` before it
+     * starts.
+     *
+     * `options.model` is read once, at spawn: qodercli keeps it as the session's
+     * own model, and every request it makes is billed under that model's key
+     * (`businessModelKey`, from `config.getModel()`) regardless of what the
+     * per-request policy answered. A user who switches model mid-conversation
+     * would therefore keep being billed as the model the session began with, so
+     * the adapter compares this against {@link model} and restarts the session
+     * when they differ — see {@link needsRestartForModel}.
+     */
+    private spawnedModel;
     private reasoningEffort;
     private callCounter;
     /**
@@ -642,6 +655,37 @@ export declare class QoderSession {
     constructor(sessionId: string, initialModel: string, runtime?: SessionRuntimeOptions);
     /** Spawn the inner process (first stream only) and attach the consumer. */
     private ensureStarted;
+    /**
+     * Whether the session must be replaced because the user switched model.
+     *
+     * The inner process takes `options.model` once, at spawn, and qodercli bills
+     * every request under that model's key. The per-request policy can change
+     * which model answers, but not which model is paid for — so a switch without
+     * a restart is invisible on the provider's usage page while the answers
+     * visibly change. Restarting is the only honest fix, and it costs one inner
+     * process per model switch rather than one per turn.
+     *
+     * @returns whether the session has to be rebuilt before streaming.
+     */
+    needsRestartForModel(): boolean;
+    /**
+     * Answer the CLI's per-request model question.
+     *
+     * `qodercli` sends `get_model_policy` before *every* LLM call it makes and
+     * records each one separately, so this decides which model answers each call.
+     * Only the main conversation is pinned to the user's choice: the other
+     * purposes are the CLI's own internal work — compaction, titles, hooks,
+     * subagents, the WebFetch secondary model — and it has its own routing for
+     * them. Forcing the main model onto those did not make them run on it; it made
+     * the CLI reject the answer and fall through to its own router.
+     *
+     * Returning an empty object means "no override": the CLI keeps whatever it
+     * resolved, and the request is attributed to the model that actually served it.
+     *
+     * @param purpose - the call's purpose, absent on older CLI builds.
+     * @returns the model policy for this request, or `{}` to leave it alone.
+     */
+    private modelPolicy;
     /** Point the session at a model and its per-request policy. */
     setModel(model: string, policy?: SessionModelPolicy): void;
     /** Record the host system prompt; effective only before the process spawns. */

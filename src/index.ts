@@ -243,8 +243,15 @@ export function apply(ctx: Context, config: ParsedConfig): void {
       const store = attachments
       if (store === undefined) return Promise.resolve(undefined)
       // Ask for the attachment's own dimensions: the host already normalized
-      // it, so only the byte ceiling binds the request version.
-      return store.readImageRequest(ref, { width: ref.width, height: ref.height, maxBytes: REQUEST_IMAGE_MAX_BYTES }, signal)
+      // it, so only the byte ceiling binds the request version. `maxImageBytes`
+      // is the hard encoded-byte limit; the preferred target is the same cap
+      // because the request reader has no softer per-route target.
+      return store.readImageRequest(ref, {
+        width: ref.width,
+        height: ref.height,
+        maxImageBytes: REQUEST_IMAGE_MAX_BYTES,
+        imageTargetBytes: REQUEST_IMAGE_MAX_BYTES,
+      }, signal)
         .then(image => ({ bytes: image.data, mediaType: image.mediaType }))
     },
     /**
